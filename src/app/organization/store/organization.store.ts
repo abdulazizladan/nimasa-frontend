@@ -3,7 +3,7 @@ import { rxMethod } from '@ngrx/signals/rxjs-interop';
 import { inject } from '@angular/core';
 import { pipe, tap, switchMap, concatMap, catchError, of, Observable } from 'rxjs';
 import {
-  OrganizationService, Organization, Department, CreateDepartmentPayload, CreateOrganizationPayload
+  OrganizationService, Organization, Department, CreateDepartmentPayload, CreateOrganizationPayload, UpdateDepartmentPayload
 } from '../services/organization.service';
 import { ReferenceDataService } from '../../core/services/reference-data.service';
 import { apiErrorMessage } from '../../core/api';
@@ -20,7 +20,7 @@ export const OrganizationStore = signalStore(
     agencies: [] as Organization[],
     /** True while the lists are being fetched */
     loading: false,
-    /** True while a create/update is in flight; the page stays visible */
+    /** True while a create/update/delete is in flight; the page stays visible */
     saving: false,
     error: null as string | null,
     searchQuery: '' as string,
@@ -85,11 +85,19 @@ export const OrganizationStore = signalStore(
           )
         )
       ),
-      updateDepartment: rxMethod<WithCallback<{ id: string; payload: Partial<CreateDepartmentPayload> }>>(
+      updateDepartment: rxMethod<WithCallback<{ id: string; payload: UpdateDepartmentPayload }>>(
         pipe(
           concatMap(({ id, payload, onSuccess }) =>
             save(service.updateDepartment(id, payload), 'Failed to update department.', updated =>
               refData.setDepartments(refData.departments().map(d => (d.id === id ? updated : d))), onSuccess)
+          )
+        )
+      ),
+      deleteDepartment: rxMethod<WithCallback<{ id: string }>>(
+        pipe(
+          concatMap(({ id, onSuccess }) =>
+            save(service.deleteDepartment(id), 'Failed to delete department.', () =>
+              refData.setDepartments(refData.departments().filter(d => d.id !== id)), onSuccess)
           )
         )
       ),

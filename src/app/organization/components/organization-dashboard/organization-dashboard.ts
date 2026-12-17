@@ -4,13 +4,27 @@ import { OrganizationStore } from '../../store/organization.store';
 import {
   CreateDepartmentPayload, CreateOrganizationPayload, Department, Organization
 } from '../../services/organization.service';
+import { AllDeliverablesService } from '../../../strategic-deliverables/services/all-deliverables.service';
 import { ToastService } from '../../../core/services/toast.service';
 
 const emptyAgency = (): CreateOrganizationPayload => ({ code: '', name: '', motto: '', logo: '', isActive: true });
 const emptyDepartment = (organizationCode: string): CreateDepartmentPayload =>
   ({ code: '', name: '', description: '', head: '', directorEmail: '', contactPhone: '', organizationCode });
 
-/** Agencies and departments: the agency card, a searchable department table, and the two edit forms. */
+type DepartmentSortKey = 'name' | 'code' | 'head';
+
+/** Ways to arrange the department table. `default` keeps the order the API returns. */
+const DEPARTMENT_SORTS: { value: string; label: string; key?: DepartmentSortKey; descending?: boolean }[] = [
+  { value: 'default', label: 'Default order' },
+  { value: 'name-asc', label: 'Name (A–Z)', key: 'name' },
+  { value: 'name-desc', label: 'Name (Z–A)', key: 'name', descending: true },
+  { value: 'code-asc', label: 'Code (A–Z)', key: 'code' },
+  { value: 'code-desc', label: 'Code (Z–A)', key: 'code', descending: true },
+  { value: 'head-asc', label: 'Head (A–Z)', key: 'head' },
+  { value: 'head-desc', label: 'Head (Z–A)', key: 'head', descending: true },
+];
+
+/** Agencies and departments: the agency card, a searchable, sortable department table, and the two edit forms. */
 @Component({
   selector: 'app-organization-dashboard',
   standalone: false,
@@ -20,15 +34,21 @@ const emptyDepartment = (organizationCode: string): CreateDepartmentPayload =>
 export class OrganizationDashboard implements OnInit {
   store = inject(OrganizationStore);
   private toast = inject(ToastService);
+  private allDeliverables = inject(AllDeliverablesService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
 
   searchText = signal('');
+  readonly sortOptions = DEPARTMENT_SORTS;
+  sortBy = signal('default');
 
   /** Open agency form (null = closed) */
   agencyForm = signal<{ editing: boolean; form: CreateOrganizationPayload } | null>(null);
   /** Open department form (null = closed) */
   deptForm = signal<{ id: string | null; form: CreateDepartmentPayload } | null>(null);
+
+  /** Department awaiting delete confirmation */
+  deletingDept = signal<Department | null>(null);
 
   /** The one agency the system manages */
   agency = computed<Organization | null>(() => this.store.agencies()[0] ?? null);
@@ -40,6 +60,21 @@ export class OrganizationDashboard implements OnInit {
     return list.filter(d =>
       d.name.toLowerCase().includes(query) || d.code.toLowerCase().includes(query) || (d.head || '').toLowerCase().includes(query)
     );
+  });
+
+  /** The departments matching the search, in the chosen order. Blank values always go last. */
+  visibleDepartments = computed(() => {
+    const list = this.filteredDepartments();
+    const sort = DEPARTMENT_SORTS.find(s => s.value === this.sortBy());
+    const key = sort?.key;
+    if (!key) return list;
+    const direction = sort.descending ? -1 : 1;
+    return [...list].sort((a, b) => {
+      const x = (a[key] || '').trim();
+      const y = (b[key] || '').trim();
+      if (!x || !y) return Number(!x) - Number(!y);
+      return direction * x.localeCompare(y, undefined, { numeric: true, sensitivity: 'base' });
+    });
   });
 
   ngOnInit(): void {
@@ -108,20 +143,38 @@ export class OrganizationDashboard implements OnInit {
     const state = this.deptForm();
     if (!state) return;
     const f = state.form;
-    if (!f.code || !f.name || !f.head || !f.organizationCode) return;
+    if (!f.code.trim() || !f.name.trim() || !f.head.trim() || !f.organizationCode) return;
 
-    // Optional fields are left out when blank so backend validators (@IsEmail, @Matches) don't reject them
-    const payload: CreateDepartmentPayload = { code: f.code, name: f.name, head: f.head, organizationCode: f.organizationCode };
-    if (f.description?.trim()) payload.description = f.description.trim();
-    if (f.directorEmail?.trim()) payload.directorEmail = f.directorEmail.trim();
-    if (f.contactPhone?.trim()) payload.contactPhone = f.contactPhone.trim();
+    const required = { code: f.code.trim(), name: f.name.trim(), head: f.head.trim(), organizationCode: f.organizationCode };
+    const description = f.description?.trim();
+    const directorEmail = f.directorEmail?.trim();
+    const contactPhone = f.contactPhone?.trim();
 
     const onSuccess = () => {
       this.deptForm.set(null);
-      this.toast.success(state.id ? 'Department saved.' : 'Department created.');
+      this.toast.success(state.id !== null ? 'Department saved.' : 'Department created.');
+      // A rename also changes the deliverables assigned to the department, so reload any already fetched
+      if (state.id !== null && this.allDeliverables.loaded()) this.allDeliverables.refresh();
     };
-    if (state.id) this.store.updateDepartment({ id: state.id, payload, onSuccess });
-    else this.store.createDepartment({ payload, onSuccess });
+    if (state.id !== null) {
+      // A blank optional field is sent as null, which clears it; leaving it out would keep the old value
+      const payload = {
+        ...required, description: description || null, directorEmail: directorEmail || null, contactPhone: contactPhone || null
+      };
+      this.store.updateDepartment({ id: state.id, payload, onSuccess });
+    } else {
+      const payload: CreateDepartmentPayload = {
+        ...required, ...(description && { description }), ...(directorEmail && { directorEmail }), ...(contactPhone && { contactPhone })
+      };
+      this.store.createDepartment({ payload, onSuccess });
+    }
+  }
+
+  confirmDeleteDepartment(): void {
+    const dept = this.deletingDept();
+    if (!dept) return;
+    this.deletingDept.set(null);
+    this.store.deleteDepartment({ id: dept.id, onSuccess: () => this.toast.success(`${dept.name} deleted.`) });
   }
 
   closeForms(): void {

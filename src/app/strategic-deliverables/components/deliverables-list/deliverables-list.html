@@ -102,14 +102,13 @@
               <div class="card-left">
                 <span class="serial-badge">#{{ c.p.serialNumber }}</span>
                 <div class="card-info">
-                  <div class="card-tags">
-                    @if (c.p.priorityArea) { <span class="tag">{{ c.p.priorityArea }}</span> }
-                    <span class="tag accent">KPI: {{ c.p.indicator }}</span>
-                  </div>
+                  @if (c.p.priorityArea) { <div class="card-tags"><span class="tag">{{ c.p.priorityArea }}</span></div> }
                   <h2 class="card-title">
+                    <span class="kpi-flag">KPI</span>
                     <button type="button" class="title-btn" (click)="toggleExpand(c.p.id)"
                       [attr.aria-expanded]="expandedId() === c.p.id" [attr.aria-controls]="'card-body-' + c.p.id">{{ c.title }}</button>
                   </h2>
+                  @if (c.p.outcome) { <p class="card-deliverable"><span class="deliverable-label">Deliverable</span> {{ c.p.outcome }}</p> }
                   <div class="card-meta">
                     @if (config.showMinistry && c.p.ministry) { <span>{{ c.p.ministry }}</span> }
                     <span>{{ c.owner }}</span>

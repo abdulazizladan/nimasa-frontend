@@ -27,6 +27,13 @@ export interface CreateDepartmentPayload {
   organizationCode: string;
 }
 
+/** Fields left out are unchanged; null clears an optional field. */
+export type UpdateDepartmentPayload = Partial<Omit<CreateDepartmentPayload, 'description' | 'directorEmail' | 'contactPhone'>> & {
+  description?: string | null;
+  directorEmail?: string | null;
+  contactPhone?: string | null;
+};
+
 export interface CreateOrganizationPayload {
   code: string;
   name: string;
@@ -58,7 +65,11 @@ export class OrganizationService {
     return this.http.post<Department>(this.deptsUrl, payload);
   }
 
-  updateDepartment(id: string, payload: Partial<CreateDepartmentPayload>): Observable<Department> {
+  updateDepartment(id: string, payload: UpdateDepartmentPayload): Observable<Department> {
     return this.http.patch<Department>(`${this.deptsUrl}/${id}`, payload);
+  }
+
+  deleteDepartment(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.deptsUrl}/${id}`);
   }
 }

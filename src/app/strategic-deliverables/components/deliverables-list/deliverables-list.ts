@@ -144,7 +144,7 @@ export class DeliverablesList implements OnInit {
     const summary = KPI.getYearSummary(p, year);
     return {
       p,
-      title: KPI.deliverableTitle(p),
+      title: p.indicator || KPI.deliverableTitle(p),
       owner: this.ownerLabel(p.responsibleDepartment),
       baseline: KPI.getBaselineForYear(p, year),
       summary,
@@ -230,7 +230,7 @@ export class DeliverablesList implements OnInit {
   deleteDeliverable(p: StrategicDeliverable): void {
     this.confirmation.set({
       title: 'Delete deliverable',
-      message: `Delete #${p.serialNumber} "${KPI.deliverableTitle(p)}" and all its quarterly reports? This cannot be undone.`,
+      message: `Delete #${p.serialNumber} "${p.indicator || KPI.deliverableTitle(p)}" and all its quarterly reports? This cannot be undone.`,
       action: () => this.store.deleteDeliverable({ id: p.id, onSuccess: () => this.toast.success('Deliverable deleted.') })
     });
   }

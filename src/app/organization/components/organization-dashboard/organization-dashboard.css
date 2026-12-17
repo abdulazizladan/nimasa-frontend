@@ -27,8 +27,12 @@
 /* ── Departments ── */
 .section-head { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); flex-wrap: wrap; margin-bottom: var(--sp-3); }
 .section-title { font-size: var(--fs-lg); margin: 0; }
-.search { width: min(320px, 100%); }
-.search input { font-size: var(--fs-sm); padding: 8px 12px; }
+.dept-controls { display: flex; align-items: center; gap: var(--sp-3) var(--sp-4); flex-wrap: wrap; }
+.sort { flex-direction: row; align-items: center; gap: var(--sp-2); }
+.sort label { white-space: nowrap; }
+.sort select { width: auto; }
+.search { width: 320px; max-width: 100%; }
+.search input, .sort select { font-size: var(--fs-sm); padding: 8px 12px; }
 
 .code { font-family: var(--font-heading); font-weight: 700; color: var(--accent); letter-spacing: 0.3px; }
 .name-td { min-width: 240px; }
@@ -36,4 +40,4 @@
 .dept-link { font-weight: 600; color: var(--text); }
 .dept-link:hover { color: var(--accent); }
 .dept-desc { font-size: var(--fs-xs); color: var(--text-muted); margin-top: 2px; max-width: 48ch; }
-.actions-col { width: 56px; text-align: right; white-space: nowrap; }
+.actions-col { width: 96px; text-align: right; white-space: nowrap; }

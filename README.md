@@ -89,7 +89,7 @@ The year and the period within it (full year, or Q1–Q4) are shared app-wide as
 | What | Where |
 |---|---|
 | Portal shell: top bar, side navigation (bottom tabs on phones), toasts, logout confirmation | `components/portal-layout`, used by the admin and guest layouts with their own nav items |
-| Modal dialog with focus trapping and Escape | `components/modal` |
+| Modal dialog with focus trapping; closes only from Close/Cancel, after confirmation | `components/modal` |
 | "Are you sure?" dialog | `components/confirm-dialog` |
 | Toasts ("Saved.") | `services/toast.service.ts` + `components/toasts` |
 | Icons (inline SVG, Heroicons outline) | `components/icon`, `<app-icon name="pencil" />` |

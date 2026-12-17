@@ -1,29 +1,33 @@
-import { Component, ElementRef, OnDestroy, HostListener, afterNextRender, inject, input, output, viewChild } from '@angular/core';
+import { Component, ElementRef, OnDestroy, HostListener, afterNextRender, inject, input, output, signal, viewChild } from '@angular/core';
 import { Icon } from '../icon/icon';
+import { ConfirmDialog } from '../confirm-dialog/confirm-dialog';
 
 let nextId = 0;
 
 /**
  * Accessible modal shell: a dialog with a titled header, a close button, a scrolling body and a
- * footer. It moves focus inside on open, keeps Tab within the dialog, closes on Escape or a
- * click on the backdrop, and returns focus to where it was when it closes.
+ * footer. It moves focus inside on open, keeps Tab within the dialog, and returns focus to where
+ * it was when it closes.
  *
- *   <app-modal title="Edit department" size="lg" (closed)="close()">
- *     <form> ...body... </form>
- *     <ng-container footer> <button class="btn btn-secondary" ...>Cancel</button> </ng-container>
+ * It only closes from its close button or a Cancel button, and both ask for confirmation first;
+ * clicking outside or pressing Escape does nothing, so typing is never lost by accident. Cancel
+ * buttons call `requestClose()`; `closed` fires once the user has confirmed.
+ *
+ *   <app-modal #modal title="Edit department" size="lg" [busy]="saving()" (closed)="close()">
+ *     <form> ...body... <button type="button" (click)="modal.requestClose()">Cancel</button> </form>
  *   </app-modal>
  */
 @Component({
   selector: 'app-modal',
   standalone: true,
-  imports: [Icon],
+  imports: [Icon, ConfirmDialog],
   template: `
-    <div class="modal-overlay" (click)="onBackdrop($event)">
+    <div class="modal-overlay">
       <div #box class="modal" [class.modal-sm]="size() === 'sm'" [class.modal-lg]="size() === 'lg'"
-        role="dialog" aria-modal="true" [attr.aria-labelledby]="titleId" (click)="$event.stopPropagation()">
+        role="dialog" aria-modal="true" [attr.aria-labelledby]="titleId">
         <div class="modal-header">
           <h2 [id]="titleId">{{ title() }}</h2>
-          <button type="button" class="btn-icon" aria-label="Close" (click)="closed.emit()">
+          <button type="button" class="btn-icon" aria-label="Close" [disabled]="busy()" (click)="requestClose()">
             <app-icon name="close" />
           </button>
         </div>
@@ -31,6 +35,11 @@ let nextId = 0;
         <ng-content select="[footer]"></ng-content>
       </div>
     </div>
+    @if (confirmingClose()) {
+      <app-confirm-dialog title="Close without saving?" message="Anything you haven't saved will be lost."
+        confirmLabel="Close" cancelLabel="Keep editing"
+        (confirmed)="confirmClose()" (cancelled)="confirmingClose.set(false)"></app-confirm-dialog>
+    }
   `,
 })
 export class Modal implements OnDestroy {
@@ -40,9 +49,12 @@ export class Modal implements OnDestroy {
 
   title = input.required<string>();
   size = input<'sm' | 'md' | 'lg'>('md');
-  /** Set false to keep the dialog open on backdrop clicks (e.g. while saving) */
-  closeOnBackdrop = input(true);
+  /** True while saving: the dialog can't be closed */
+  busy = input(false);
+  /** The user chose to close and confirmed it */
   closed = output<void>();
+
+  confirmingClose = signal(false);
 
   readonly titleId = `modal-title-${nextId++}`;
 
@@ -63,14 +75,20 @@ export class Modal implements OnDestroy {
     if (this.opener instanceof HTMLElement && document.contains(this.opener)) this.opener.focus();
   }
 
+  /** Asks the user to confirm, then closes. Used by the close button and by Cancel buttons. */
+  requestClose(): void {
+    if (!this.busy()) this.confirmingClose.set(true);
+  }
+
+  confirmClose(): void {
+    this.confirmingClose.set(false);
+    this.closed.emit();
+  }
+
   @HostListener('document:keydown', ['$event'])
   onKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      this.closed.emit();
-      return;
-    }
-    if (event.key !== 'Tab') return;
+    // A confirmation on top of this dialog keeps Tab to itself
+    if (event.key !== 'Tab' || document.querySelector('app-confirm-dialog')) return;
     const items = this.focusable();
     if (!items.length) return;
     const first = items[0], last = items[items.length - 1];
@@ -82,10 +100,6 @@ export class Modal implements OnDestroy {
       event.preventDefault();
       first.focus();
     }
-  }
-
-  onBackdrop(event: MouseEvent): void {
-    if (this.closeOnBackdrop() && event.target === event.currentTarget) this.closed.emit();
   }
 
   private focusable(): HTMLElement[] {

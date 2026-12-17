@@ -29,7 +29,7 @@
 }
 
 @if (editing(); as e) {
-  <app-modal [title]="e.id ? 'Rename priority area' : 'Create priority area'" size="sm" [closeOnBackdrop]="!store.saving()" (closed)="close()">
+  <app-modal #modal [title]="e.id ? 'Rename priority area' : 'Create priority area'" size="sm" [busy]="store.saving()" (closed)="close()">
     <form (ngSubmit)="submit()" #areaForm="ngForm" class="form">
       <div class="modal-body">
         <div class="form-group">
@@ -42,7 +42,7 @@
         <div class="alert alert-error modal-error" role="alert"><span>{{ formError() || store.error() }}</span></div>
       }
       <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" (click)="close()" [disabled]="store.saving()">Cancel</button>
+        <button type="button" class="btn btn-secondary" (click)="modal.requestClose()" [disabled]="store.saving()">Cancel</button>
         <button type="submit" class="btn btn-primary" [disabled]="store.saving() || !areaForm.form.valid">
           @if (store.saving()) { <span class="spinner-sm"></span> }
           Save

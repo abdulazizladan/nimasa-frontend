@@ -1,4 +1,4 @@
-<app-modal [title]="saved() ? 'Edit quarterly report' : 'Submit quarterly report'" [closeOnBackdrop]="!saving()" (closed)="cancel.emit()">
+<app-modal #modal [title]="saved() ? 'Edit quarterly report' : 'Submit quarterly report'" [busy]="saving()" (closed)="cancel.emit()">
   <form (ngSubmit)="submit()" #reportForm="ngForm" class="form">
     <div class="modal-body">
       <p class="kpi-name"><span class="label-caps">KPI</span> {{ deliverable().indicator }}</p>
@@ -79,7 +79,7 @@
           <app-icon name="trash" /> Delete report
         </button>
       }
-      <button type="button" class="btn btn-secondary" (click)="cancel.emit()" [disabled]="saving()">Cancel</button>
+      <button type="button" class="btn btn-secondary" (click)="modal.requestClose()" [disabled]="saving()">Cancel</button>
       <button type="submit" class="btn btn-primary" [disabled]="saving() || loading() || !reportForm.form.valid">
         @if (saving()) { <span class="spinner-sm"></span> }
         {{ saved() ? 'Update report' : 'Submit report' }}

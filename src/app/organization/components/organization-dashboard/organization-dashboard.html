@@ -48,9 +48,19 @@
     <section class="departments">
       <div class="section-head">
         <h2 class="section-title">Departments</h2>
-        <div class="field search">
-          <label for="dept-search" class="sr-only">Search departments</label>
-          <input id="dept-search" type="search" placeholder="Search by code, name or head" [value]="searchText()" (input)="searchText.set($any($event.target).value)" />
+        <div class="dept-controls">
+          <div class="field sort">
+            <label for="dept-sort">Sort by</label>
+            <select id="dept-sort" (change)="sortBy.set($any($event.target).value)">
+              @for (o of sortOptions; track o.value) {
+                <option [value]="o.value" [selected]="o.value === sortBy()">{{ o.label }}</option>
+              }
+            </select>
+          </div>
+          <div class="field search">
+            <label for="dept-search" class="sr-only">Search departments</label>
+            <input id="dept-search" type="search" placeholder="Search by code, name or head" [value]="searchText()" (input)="searchText.set($any($event.target).value)" />
+          </div>
         </div>
       </div>
 
@@ -68,7 +78,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (d of filteredDepartments(); track d.id) {
+            @for (d of visibleDepartments(); track d.id) {
               <tr class="clickable-row" (click)="openDepartment(d)">
                 <td><span class="code">{{ d.code }}</span></td>
                 <td class="name-td">
@@ -81,6 +91,7 @@
                 <td><span class="tag" [title]="d.organization?.name || agency()?.name || ''">{{ d.organization?.code || agency()?.code || 'NIMASA' }}</span></td>
                 <td class="actions-col">
                   <button type="button" class="btn-icon" (click)="editDepartment(d); $event.stopPropagation()" [attr.aria-label]="'Edit ' + d.name"><app-icon name="pencil" /></button>
+                  <button type="button" class="btn-icon danger" (click)="deletingDept.set(d); $event.stopPropagation()" [disabled]="store.saving()" [attr.aria-label]="'Delete ' + d.name"><app-icon name="trash" /></button>
                 </td>
               </tr>
             } @empty {
@@ -92,8 +103,13 @@
     </section>
   }
 
+  @if (deletingDept(); as dept) {
+    <app-confirm-dialog title="Delete department" [message]="'Delete “' + dept.name + '” and its monthly performance records? Deliverables assigned to it keep the name. This cannot be undone.'"
+      confirmLabel="Delete" (confirmed)="confirmDeleteDepartment()" (cancelled)="deletingDept.set(null)"></app-confirm-dialog>
+  }
+
   @if (agencyForm(); as state) {
-    <app-modal [title]="state.editing ? 'Edit agency' : 'Register agency'" [closeOnBackdrop]="!store.saving()" (closed)="closeForms()">
+    <app-modal #modal [title]="state.editing ? 'Edit agency' : 'Register agency'" [busy]="store.saving()" (closed)="closeForms()">
       <form (ngSubmit)="submitAgency()" #form="ngForm" class="form">
         <div class="modal-body">
           <div class="form-group">
@@ -119,7 +135,7 @@
         </div>
         @if (store.error()) { <div class="alert alert-error modal-error" role="alert"><span>{{ store.error() }}</span></div> }
         <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" (click)="closeForms()" [disabled]="store.saving()">Cancel</button>
+          <button type="button" class="btn btn-secondary" (click)="modal.requestClose()" [disabled]="store.saving()">Cancel</button>
           <button type="submit" class="btn btn-primary" [disabled]="store.saving() || form.invalid">
             @if (store.saving()) { <span class="spinner-sm"></span> } Save agency
           </button>
@@ -129,7 +145,7 @@
   }
 
   @if (deptForm(); as state) {
-    <app-modal [title]="state.id ? 'Edit department' : 'Create department'" size="lg" [closeOnBackdrop]="!store.saving()" (closed)="closeForms()">
+    <app-modal #modal [title]="state.id ? 'Edit department' : 'Create department'" size="lg" [busy]="store.saving()" (closed)="closeForms()">
       <form (ngSubmit)="submitDepartment()" #form="ngForm" class="form">
         <div class="modal-body">
           <div class="form-grid">
@@ -167,7 +183,7 @@
         </div>
         @if (store.error()) { <div class="alert alert-error modal-error" role="alert"><span>{{ store.error() }}</span></div> }
         <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" (click)="closeForms()" [disabled]="store.saving()">Cancel</button>
+          <button type="button" class="btn btn-secondary" (click)="modal.requestClose()" [disabled]="store.saving()">Cancel</button>
           <button type="submit" class="btn btn-primary" [disabled]="store.saving() || form.invalid">
             @if (store.saving()) { <span class="spinner-sm"></span> } Save department
           </button>
